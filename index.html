@@ -263,7 +263,7 @@ addEventListener('pointerdown',()=>SoundFX.unlock(),{capture:true});
 const soundIcon = () => $('snd').innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffe7a8" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="${SoundFX.on?'M16 9q3 3 0 6M19 6q6 6 0 12':'M16 9l6 6M22 9l-6 6'}"/></svg>`;
 
 // ---------- магазин Telegram Stars ----------
-const BACKEND_URL = 'https://backend-4334.vercel.app/api'; // адрес сервера, который создаёт счета; пусто = демо-режим
+const BACKEND_URL = 'https://backend-4334.vercel.app/api/create-invoice'; // адрес сервера, который создаёт счета; пусто = демо-режим
 const ITEMS = {
   elixir:['Эликсир мгновенного роста',10,'Все посаженные растения созревают сразу',false,'bolt'],
   instant_grow:['Мгновенный рост',10,'Все посаженные растения созревают сразу',false,'sprout'],
