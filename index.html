@@ -91,7 +91,7 @@ nav button,nav button.sel{background:none;border:0;box-shadow:none;padding:6px 0
 // хранилище объявлено первым
 const KEY = 'alchemy-farm-v3';
 let S;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const save = () => { if(window.cloudReady) S.ts=Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} window.onSaved?.(); };
 
 const tg = window.Telegram?.WebApp;
 try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#07140f'); } catch(e) {}
@@ -263,10 +263,12 @@ addEventListener('pointerdown',()=>SoundFX.unlock(),{capture:true});
 const soundIcon = () => $('snd').innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffe7a8" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="${SoundFX.on?'M16 9q3 3 0 6M19 6q6 6 0 12':'M16 9l6 6M22 9l-6 6'}"/></svg>`;
 
 // ---------- магазин Telegram Stars ----------
-const BACKEND_URL = ''; // адрес сервера, который создаёт счета; пусто = демо-режим
+const BACKEND_URL = 'https://ВАШ-ПРОЕКТ.vercel.app/api'; // адрес сервера, который создаёт счета; пусто = демо-режим
 const ITEMS = {
   elixir:['Эликсир мгновенного роста',10,'Все посаженные растения созревают сразу',false,'bolt'],
-  can:['Вечная лейка',60,'Грядки поливаются сами и бесплатно',true,'mana'],
+  instant_grow:['Мгновенный рост',10,'Все посаженные растения созревают сразу',false,'sprout'],
+  rare_chest:['Редкий сундук',100,'300 золота, 3 семени Драконьего корня, 2 звёздных',false,'gem'],
+  eternal_watering_can:['Вечная лейка',50,'Грядки поливаются сами и бесплатно',true,'mana'],
   seeds:['Сундук редких семян',30,'5 семян корня и 3 звёздных семени',false,'gem'],
   skin:['Премиум-облик котла',25,'Фиолетовое пламя котла',true,'cauldron'],
   starter:['Стартовый набор Алхимика',15,'500 🪙 и 3 редких семени Драконьего корня',true,'coin'],
@@ -278,6 +280,8 @@ const ITEMS = {
 function grant(id){
   if (ITEMS[id][3] && S.owned[id]) return;
   S.owned[id] = true;
+  if (id==='instant_grow') S.grow=(S.grow||0)+1;
+  if (id==='rare_chest'){ S.gold+=300; S.rootSeeds+=3; S.stars+=2; }
   if (id==='starter'){ S.gold += 500; S.rootSeeds += 3; }
   if (id==='stones'){ S.stones += 5; S.paidStones = (S.paidStones||0)+5; }
   SoundFX.coins(); toast(`Получено: ${ITEMS[id][0]}`); save(); tick();
@@ -291,10 +295,10 @@ async function buyWithStars(itemId,title,price){
     if (!tg?.initData) return toast('Оплата доступна только внутри Telegram');
     paying = true;
     try {
-      const res = await fetch(`${BACKEND_URL}/create-invoice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId,initData:tg.initData})});
+      const res = await fetch(`${BACKEND_URL}/create-invoice`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item_id:itemId,telegram_id:tg.initDataUnsafe.user.id,initData:tg.initData})});
       if (!res.ok) throw new Error(res.status);
       const {invoiceUrl} = await res.json();
-      tg.openInvoice(invoiceUrl, status => { paying = false; if (status==='paid') grant(itemId); else if (status==='failed') toast('Платёж не прошёл'); });
+      tg.openInvoice(invoiceUrl, status => { paying = false; if (status==='paid') afterPay(); else if (status==='failed') toast('Платёж не прошёл'); });
     } catch(e) { paying = false; toast('Не удалось открыть счёт'); }
     return;
   }
@@ -782,7 +786,7 @@ const views = {
       `<div class="card"><b>${r.e} ${r.n}</b> <small>есть: ${S.potions[k]}</small><div>${r.r.split(' ').map(x=>PLANTS[x].e).join(' ')}, ${r.mana} 💧, ${price(k)} 🪙</div>${btn('recipe',k,ico(r.e)+' Положить в котёл')}</div>`:
       `<div class="card"><b>❓ Скрытый рецепт</b><div><small>Подсказка: есть ${PLANTS[r.r.split(' ').pop()].n}</small></div></div>`).join('')}`,
 
-  shop: () => `${vipHtml()}<h2>Зелья</h2>${stock(S.potions,POTIONS)}<h2>Посетители</h2>${S.visitors.map((v,i)=>{
+  shop: () => `${S.grow?btn('usegrow','',`Ускорить грядки (${S.grow})`,false,'gold'):''}${vipHtml()}<h2>Зелья</h2>${stock(S.potions,POTIONS)}<h2>Посетители</h2>${S.visitors.map((v,i)=>{
       const r = POTIONS[v.want], no = !S.potions[v.want];
       return `<div class="card"><b>${HEROES[v.h]}</b><div>Нужно: ${r.e} ${r.n}</div>${btn('sell',i,`Продать: ${price(v.want)} 🪙`,no,'gold')}${btn('send',i,'Отправить в поход',no||S.trips.length>=3)}${btn('dismiss',i,'Отказать',false,'alt')}</div>`;
     }).join('')||'<div class="card">Новый герой скоро придёт.</div>'}
@@ -1019,7 +1023,7 @@ const STEPS=[['farm','[data-a=plant]','Посади Солнечную пион�
 function guide(){
   const x=X(), box=$('tut'); refresh();
   document.body.classList.toggle('skin',!!S.owned.skin);
-  if(S.owned.can)S.plots.forEach((p,i)=>{if(p.p&&!p.wet&&p.left>0)water(i)});
+  if(S.owned.can||S.owned.eternal_watering_can)S.plots.forEach((p,i)=>{if(p.p&&!p.wet&&p.left>0)water(i)});
   document.querySelectorAll('[data-cd]').forEach(e=>e.textContent=fmt(e.dataset.cd-Date.now()));
   document.querySelectorAll('.glow').forEach(e=>e.classList.remove('glow'));
   const P=S.plots;
@@ -1451,5 +1455,38 @@ nav button.sel .ic{filter:drop-shadow(0 0 7px #ffd45e);transform:scale(1.18)}
 #lane canvas{border:2px solid #ffd45e88;border-radius:16px;box-shadow:0 0 24px #9b5cf077}
 </style>
 <style>#modal .book{max-height:72vh;overflow:auto;margin:auto}#modal .book .card{text-align:left;font-size:13px}</style>
+<script>
+// облачное сохранение
+actions.usegrow=()=>{const a=S.plots.filter(p=>p.p&&p.left>0); if(!a.length)return toast('Сначала посадите растения'); a.forEach(p=>p.left=0); S.grow--; save();};
+let pushTimer=0;
+const srv=(body,keepalive)=>fetch(`${BACKEND_URL}/create-invoice`,{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,...body})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});
+const push=keep=>{clearTimeout(pushTimer);pushTimer=0;if(window.cloudReady)srv({action:'save',data:S},keep).catch(()=>window.onSaved());};
+window.onSaved=()=>{if(window.cloudReady&&!pushTimer)pushTimer=setTimeout(push,5000);};
+function applyPurchases(row){
+  S.applied||=[]; let n=0;
+  for(const p of row.purchases||[]) if(!S.applied.includes(p.charge)){S.applied.push(p.charge);grant(p.item);n++;}
+  if(n){save();push();}
+  return n;
+}
+async function afterPay(){
+  // вебхук может прийти на пару секунд позже окна оплаты
+  for(let i=0;i<10;i++){
+    try{ if(applyPurchases(await srv({action:'load'}))) return toast('Покупка прошла успешно!'); }catch(e){}
+    await new Promise(r=>setTimeout(r,1500));
+  }
+  toast('Оплата принята, товар появится при следующем входе');
+}
+async function cloudStart(){
+  if(!tg?.initData)return;
+  try{
+    const row=await srv({action:'load'}), id=row.telegram_id, other=S.tg&&S.tg!==id;
+    if(row.data&&(other||!S.ts||row.data.ts>=S.ts)) S=Object.assign(fresh(),row.data);
+    else if(other) S=fresh();
+    S.tg=id; window.cloudReady=true; applyPurchases(row); save(); tick();
+  }catch(e){ toast('Нет связи с сервером, повторяю'); setTimeout(cloudStart,10000); }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)push(true);});
+cloudStart();
+</script>
 </body>
 </html>
