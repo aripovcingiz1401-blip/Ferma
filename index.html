@@ -97,7 +97,7 @@ nav button,nav button.sel{background:none;border:0;box-shadow:none;padding:6px 0
 </header>
 <main id="view"></main>
 <div id="toast" role="status"></div>
-<div id="ad"></div>
+
 <div id="battle"></div>
 <nav id="nav"></nav>
 <script>
@@ -653,7 +653,6 @@ const actions = {
   plantAll: () => { if (S.owned.raven) S.plots.forEach((p,i)=>{ if (p.open && !p.p) actions.plant(i); }); },
   buy: k => buy(k),
   water: i => { if (S.mana>=5 && !S.plots[i].wet){ S.mana -= 5; water(i); } },
-  ad: i => { if (!S.ad) S.ad = {i, end:Date.now()+5000}; },
   weed: i => { S.plots[i].weed = false; addXp(1); fx('Сорняк вырван'); },
   harvest: i => {
     const p = S.plots[i];
@@ -784,7 +783,7 @@ const views = {
       else if (!p.p) body = `<div class="big">🕳️</div>${btn('plant',i,'Посадить')}`;
       else if (p.left<=0) body = `<div class="big">${PLANTS[p.p].e}</div>${btn('harvest',i,'Собрать',false,'gold')}`;
       else body = `<div class="big">${p.weed?'🌵':'🌱'}</div><small>${PLANTS[p.p].n}</small><div data-grow="${i}"><small></small><div class="bar"><i></i></div></div>${p.weed?btn('weed',i,'Вырвать сорняк',false,'gold'):''}${p.wet?'<small>💦 Полито</small>':
-        btn('water',i,'💧 Полить: 5 энергии',S.mana<5)+btn('ad',i,'📺 Реклама',!!S.ad,'alt')}`;
+        btn('water',i,'💧 Полить: 5 энергии',S.mana<5)}`;
       return `<div class="card plot" data-plot="${i}">${body}</div>`;
     }).join('')}</div><h2>Урожай</h2>${Object.entries(PLANTS).filter(([k])=>S.inv[k]).map(([k,p])=>
       `<div class="card row"><span>${p.e} ${p.n}: ${S.inv[k]}</span><span>${btn('raw',k,`Продать 1: ${p.s} 🪙`,false,'alt')}</span></div>`).join('')||'<small>Склад пуст.</small>'}`,
@@ -805,7 +804,7 @@ const views = {
 
   arena: () => {
     const m = S.team[S.active];
-    let h = `<h2>${LEAGUES[league()][0]}</h2><small>Рейтинг: ${S.rating}. ${LEAGUES[league()+1]?'Следующая лига с '+LEAGUES[league()+1][1]:'Высшая лига'}. Соперники — боты.</small>`;
+    let h = `<h2>${LEAGUES[league()][0]}</h2><small>Рейтинг: ${S.rating}. ${LEAGUES[league()+1]?'Следующая лига с '+LEAGUES[league()+1][1]:'Высшая лига'}.</small>`;
     if (m){
       const wait = Date.now()<S.duelAt;
       h += `<div class="card me"><b>${m.e} ${m.n}</b><div>⚔️${m.atk} 🛡️${m.def} ❤️${m.hp}</div><small>${SKILLNAMES[m.skill]||''}</small>${wait?timer(S.duelAt,60000):''}
@@ -818,10 +817,7 @@ const views = {
     }
     if (S.team.length<3) h += '<h2>Лаборатория</h2>'+Object.entries(MONSTERS).map(([k,x])=>`<div class="card"><b>${x.e} ${x.n}</b><div>⚔️${x.st[0]} 🛡️${x.st[1]} ❤️${x.st[2]}</div>
       <div>${list(x.need)}, ${POTIONS[x.pot].e} ${POTIONS[x.pot].n}, ${x.gold} 🪙</div>${btn('create',k,'Вырастить',S.gold<x.gold||!has(x.need)||!S.potions[x.pot])}</div>`).join('');
-    const all = [...BOTS, {n:nick(), a:avatar(), score:S.score, me:true}].sort((a,b)=>b.score-a.score||(b.me?1:-1));
-    const row = (p,i) => `<div class="card row ${p.me?'me':''}" style="padding:8px;margin-bottom:4px"><span>${i+1}. ${p.a} ${esc(p.n)}</span><span>${p.score}</span></div>`;
-    const mine = all.findIndex(p=>p.me);
-    return h + `<h2>🏅 Лучший фермер</h2>${all.slice(0,15).map(row).join('')}${mine>=15?'…'+row(all[mine],mine):''}`;
+    return h + `<h2>🏅 Лучший фермер</h2>${window.leaderboardHtml?.()||'<small>Загрузка…</small>'}`;
   },
 
   store: () => `<h2>Магазин</h2><div class="card">${ASTRAL} Астральные монеты: <b>${S.astral||0}</b><br><small>За победы над живыми игроками и ежедневные задания</small></div>${Object.entries(ITEMS).map(([k,[n,c,d,once,ic]])=>
@@ -859,12 +855,6 @@ function tick(){
     if (S.visitors.length>=3) S.visitors.shift();
     S.visitors.push({h:rnd(4), want:keys[rnd(keys.length)]});
     S.nextAt = now+15000;
-  }
-  // Заглушка рекламы: здесь подключается рекламный SDK
-  $('ad').style.display = S.ad ? 'block' : 'none';
-  if (S.ad){
-    $('ad').innerHTML = ico(`📺 Тестовая реклама… ${formatTime((S.ad.end-now)/1000)}`);
-    if (now>=S.ad.end){ water(S.ad.i); S.ad = null; }
   }
   render();
 }
@@ -1456,7 +1446,7 @@ actions.lanes=()=>{ if(!B&&!L) match(lanes0); };
 .cover{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 30%,#3d2168,#0d0718 75%);transition:opacity .45s}
 .cover.out{opacity:0}.cover button{max-width:300px;width:100%}
 #title h1{font:700 30px Georgia,serif;color:#ffd45e;text-shadow:0 0 18px #ffb52e}
-.me{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid #b56cff;border-radius:14px;padding:10px 16px}.cover .face{width:48px;height:48px}
+.cover .me{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid #b56cff;border-radius:14px;padding:10px 16px}.cover .face{width:48px;height:48px}
 #enter{animation:pulse 1.6s infinite}@keyframes pulse{50%{transform:scale(1.05);box-shadow:0 0 24px #ffd45e}}
 .rune{font-size:30px;color:#b98cff;border:2px dashed;border-radius:50%;width:170px;height:170px;display:grid;place-content:center;animation:spin 4s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 .vs{display:flex;gap:10px;align-items:center}.vs>div{width:125px;display:flex;flex-direction:column;align-items:center}
@@ -1550,6 +1540,28 @@ async function cloudStart(){
   }catch(e){ console.error(e); toast('Ошибка: ' + (e.message || JSON.stringify(e))); }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)push();});
+
+// ---------- таблица лидеров ----------
+let lb=null, lbAt=0, lbBusy=false, lbError=false;
+async function loadLeaderboard(){
+  if(!sb||lbBusy||Date.now()-lbAt<30000)return;
+  lbBusy=true;
+  try{
+    const data=await rpc('get_leaderboard');
+    lb=(data||[]).slice().sort((a,b)=>(b.wins||0)-(a.wins||0)||(b.level||0)-(a.level||0));
+    lbError=false;
+  }catch(e){ console.error(e); lbError=true; }
+  lbBusy=false; lbAt=Date.now(); tick();
+}
+window.leaderboardHtml=()=>{
+  if(!sb)return '<small>Таблица недоступна без подключения к сети.</small>';
+  loadLeaderboard();
+  if(!lb)return `<small>${lbError?'Не удалось загрузить таблицу. Повторим через 30 секунд.':'Загрузка…'}</small>`;
+  if(!lb.length)return '<small>Пока в таблице нет игроков.</small>';
+  const mine=lb.findIndex(r=>r.is_me);
+  const row=(r,i)=>`<div class="card row" style="padding:8px;margin-bottom:4px;align-items:center${r.is_me?';outline:2px solid #ffd45e':''}"><span style="min-width:0;overflow-wrap:anywhere">${i+1}. ${CLASSES[r.cls]?.e||'🧑‍🌾'} ${esc(String(r.name||'Алхимик'))}${r.is_me?' (вы)':''}</span><span style="white-space:nowrap;text-align:right">🏆 ${Number(r.wins)||0}<br><small>ур. ${Number(r.level)||1}</small></span></div>`;
+  return lb.slice(0,15).map(row).join('')+(mine>=15?'…'+row(lb[mine],mine):'');
+};
 
 // ---------- PvP: общий поиск и обмен через таблицу matches ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
