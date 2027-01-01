@@ -1522,7 +1522,7 @@ nav button.sel .ic{filter:drop-shadow(0 0 7px #ffd45e);transform:scale(1.18)}
 // облачное сохранение и онлайн-PvP (Supabase)
 const SB_URL='https://pjfcdlsqauvtpammfvma.supabase.co';
 const SB_KEY='sb_publishable_ВСТАВЬТЕ_СЮДА'; // только publishable! secret-ключ в игру не вставлять
-const sb=(window.supabase && !SB_KEY.includes('ВСТАВЬТЕ')) ? window.supabase.createClient(SB_URL,SB_KEY) : null;
+const sb=(window.supabase && !SB_KEY.includes('sb_publishable_0fS3QUCjcf4Z4c_3Yu60bw_uzhujL5i')) ? window.supabase.createClient(SB_URL,SB_KEY) : null;
 // гость в браузере: случайный отрицательный ID (он же пароль гостя)
 let guest=0;
 try{ guest=Number(localStorage.getItem('alchGuest'))||0; }catch(e){}
