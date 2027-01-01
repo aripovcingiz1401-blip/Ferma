@@ -1547,7 +1547,7 @@ async function cloudStart(){
     if(row.data&&(other||!S.ts||row.data.ts>=S.ts)) S=Object.assign(fresh(),row.data);
     else if(other) S=fresh();
     S.tg=row.id; window.cloudReady=true; save(); tick();
-  }catch(e){ console.error(e); toast('Нет связи с сервером, повторяю'); setTimeout(cloudStart,10000); }
+  }catch(e){ console.error(e); toast('Ошибка: ' + (e.message || JSON.stringify(e))); }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)push();});
 
