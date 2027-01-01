@@ -1014,8 +1014,7 @@ const plant0=actions.plant;
 actions.plant=i=>{ const x=X(), tear=seed==='tear'; if(tear&&x.ash<3)return toast(`Нужно 3 пепла монстров, есть ${x.ash}`); const had=S.plots[i].p; plant0(i); if(tear&&!had&&S.plots[i].p)x.ash-=3; };
 const arena0=views.arena, profile0=views.profile;
 views.arena=()=>{ refresh(); const x=X(), t=x.trip;
-  const rivals=[['Selene',14],['Торвальд',11],['Нургуль',8],['MoonFox',5],[nick(),x.best]].sort((a,b)=>b[1]-a[1]);
-  return `<h2>Штурм башен</h2><div class="card">Этаж ${x.floor}, рекорд ${x.best}. Сброс раз в неделю.${btn('lanes','','Штурмовать башню',false,'gold')}<small>Три башни, два моста: выберите карту и коснитесь поля.</small><div><small>${rivals.map((r,i)=>`${i+1}. ${esc(r[0])}: ${r[1]}`).join('<br>')}</small></div></div>
+  return `<h2>Штурм башен</h2><div class="card">Этаж ${x.floor}, рекорд ${x.best}. Сброс раз в неделю.${btn('lanes','','Штурмовать башню',false,'gold')}<small>Три башни, два моста: выберите карту и коснитесь поля.</small><div><small>${window.towerTopHtml?.()||'Загрузка…'}</small></div></div>
   <h2>Пояс зелий (${x.belt.length}/3)</h2>${Object.keys(POTIONS).filter(k=>S.potions[k]||x.belt.includes(k)).map(k=>btn('belt',k,`${POTIONS[k].e} ${POTIONS[k].n} (${S.potions[k]})`,false,x.belt.includes(k)?'sel':'alt')).join('')||'<small>Сварите зелье в котле.</small>'}
   <h2>Тёмный лес</h2><div class="card">${t?cd(t.end)+btn('loot','','Забрать находки',Date.now()<t.end,'gold'):[1,4,8].map(h=>btn('go',h,`Отправить гомункула на ${formatTime(h*3600)}`)).join('')}</div>
   <h2>Контракты гильдии</h2><small>Репутация: ${x.rep}</small>${x.pacts.map((p,i)=>`<div class="card">${POTIONS[p.a].e} ${POTIONS[p.a].n} и ${POTIONS[p.b].e} ${POTIONS[p.b].n}<div>${cd(p.end)}</div>${btn('pact',i,`Сдать за ${p.g} 🪙`,!canDo(p),'gold')}</div>`).join('')}`+arena0(); };
@@ -1528,7 +1527,7 @@ const rpc=async(fn,args={})=>{
 actions.usegrow=()=>{const a=S.plots.filter(p=>p.p&&p.left>0); if(!a.length)return toast('Сначала посадите растения'); a.forEach(p=>p.left=0); S.grow--; save();};
 
 let pushTimer=0;
-const push=()=>{clearTimeout(pushTimer);pushTimer=0;if(window.cloudReady)rpc('save_game',{p_data:S}).catch(()=>window.onSaved());};
+const push=()=>{clearTimeout(pushTimer);pushTimer=0;if(window.cloudReady)rpc('save_game',{p_data:(S.floor=S.x?.best||0,S)}).catch(()=>window.onSaved());};
 window.onSaved=()=>{if(window.cloudReady&&!pushTimer)pushTimer=setTimeout(push,5000);};
 async function cloudStart(){
   if(!sb)return;
@@ -1561,6 +1560,26 @@ window.leaderboardHtml=()=>{
   const mine=lb.findIndex(r=>r.is_me);
   const row=(r,i)=>`<div class="card row" style="padding:8px;margin-bottom:4px;align-items:center${r.is_me?';outline:2px solid #ffd45e':''}"><span style="min-width:0;overflow-wrap:anywhere">${i+1}. ${CLASSES[r.cls]?.e||'🧑‍🌾'} ${esc(String(r.name||'Алхимик'))}${r.is_me?' (вы)':''}</span><span style="white-space:nowrap;text-align:right">🏆 ${Number(r.wins)||0}<br><small>ур. ${Number(r.level)||1}</small></span></div>`;
   return lb.slice(0,15).map(row).join('')+(mine>=15?'…'+row(lb[mine],mine):'');
+};
+
+// ---------- топ «Штурма башен» ----------
+let tw=null, twAt=0, twBusy=false, twError=false;
+async function loadTowerTop(){
+  if(!sb||twBusy||Date.now()-twAt<30000)return;
+  twBusy=true;
+  try{ tw=(await rpc('get_tower_leaderboard'))||[]; twError=false; }
+  catch(e){ console.error(e); twError=true; }
+  twBusy=false; twAt=Date.now(); tick();
+}
+window.towerTopHtml=()=>{
+  if(!sb)return 'Топ недоступен без подключения к сети.';
+  loadTowerTop();
+  if(!tw)return twError?'Не удалось загрузить топ. Повторим через 30 секунд.':'Загрузка…';
+  if(!tw.length)return 'Пока никто не прошёл ни одного этажа.';
+  return tw.slice(0,5).map((row,i)=>{
+    const t=`${i+1}. ${esc(String(row.name||'Алхимик'))}: ${Number(row.floor)||0}`;
+    return row.is_me===true?`<b style="color:#ffd45e">${t} (вы)</b>`:t;
+  }).join('<br>');
 };
 
 // ---------- PvP: общий поиск и обмен через таблицу matches ----------
